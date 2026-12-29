@@ -15,8 +15,8 @@ export default function HomePage() {
       <article className="card">
         <h3 className="card__title">حالة الإعداد الأولي</h3>
         <p className="card__body">
-          تم تجهيز الواجهة العربية (RTL) وشريط التنقل السفلي. سيتم إضافة التخزين المحلي
-          والميزات في المهام التالية.
+          تم تجهيز الواجهة العربية (RTL) وتطبيق PWA للعمل دون إنترنت. سيتم إضافة التخزين
+          المحلي والميزات في المهام التالية.
         </p>
       </article>
     </section>
