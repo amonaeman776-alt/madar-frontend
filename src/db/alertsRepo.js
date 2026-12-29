@@ -4,11 +4,12 @@ const SEVERITIES = new Set(['normal', 'warning', 'urgent']);
 const RAIN_LEVELS = new Set(['none', 'light', 'heavy']);
 const WIND_LEVELS = new Set(['none', 'moderate', 'strong']);
 const MAX_SUMMARY_LENGTH = 400;
+const MAX_TIME_WINDOW_LENGTH = 80;
 
-function normalizeSummary(value) {
+function normalizeText(value, maxLength) {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
-  return trimmed ? trimmed.slice(0, MAX_SUMMARY_LENGTH) : null;
+  return trimmed ? trimmed.slice(0, maxLength) : null;
 }
 
 export async function listAlerts() {
@@ -40,7 +41,8 @@ export async function saveAlert(input) {
       typeof input.alert_datetime === 'string' && input.alert_datetime
         ? input.alert_datetime
         : existing?.alert_datetime || now,
-    summary_ar: normalizeSummary(input.summary_ar),
+    time_window: normalizeText(input.time_window, MAX_TIME_WINDOW_LENGTH),
+    summary_ar: normalizeText(input.summary_ar, MAX_SUMMARY_LENGTH),
     source: 'manual',
     created_at: existing ? existing.created_at : now,
     updated_at: now,
