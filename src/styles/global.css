@@ -610,3 +610,115 @@ button {
 .toast--danger {
   background-color: var(--color-danger);
 }
+
+/* Task 6: Tent Reports Helpers (logical properties only) */
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.field-input--error {
+  border-color: var(--color-danger);
+}
+
+.chip--wrap {
+  white-space: normal;
+  line-height: 1.25;
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.chip--pill {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  padding-inline: var(--space-2);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.chip--report-flooded.chip--active {
+  background-color: #0b6b99;
+  border-color: #0b6b99;
+  color: #ffffff;
+}
+
+.chip--report-damaged.chip--active {
+  background-color: var(--color-warning);
+  border-color: var(--color-warning);
+  color: #ffffff;
+}
+
+.chip--report-needs_help.chip--active {
+  background-color: var(--color-danger);
+  border-color: var(--color-danger);
+  color: #ffffff;
+}
+
+.search-field {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.search-field__input {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.search-field__clear {
+  flex-shrink: 0;
+}
+
+.badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.badge--report-flooded {
+  background-color: #e0f2fe;
+  color: #075985;
+}
+
+.badge--report-damaged {
+  background-color: #fef3c7;
+  color: #92400e;
+}
+
+.badge--report-needs_help {
+  background-color: #fee4e2;
+  color: var(--color-danger);
+}
+
+.badge--open {
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.badge--resolved {
+  background-color: #dcfae6;
+  color: var(--color-success);
+}
+
+.report-card--resolved {
+  opacity: 0.85;
+}
+
+.tent-number {
+  font-size: var(--text-base);
+  font-weight: 700;
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
