@@ -1,0 +1,76 @@
+import { STORES, createId, openDb } from './index.js';
+
+const SEVERITIES = new Set(['normal', 'warning', 'urgent']);
+const RAIN_LEVELS = new Set(['none', 'light', 'heavy']);
+const WIND_LEVELS = new Set(['none', 'moderate', 'strong']);
+const MAX_SUMMARY_LENGTH = 400;
+
+function normalizeSummary(value) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed ? trimmed.slice(0, MAX_SUMMARY_LENGTH) : null;
+}
+
+export async function listAlerts() {
+  const db = await openDb();
+  const items = await db.getAll(STORES.alerts);
+  return items.sort((a, b) =>
+    (b.alert_datetime || b.created_at || '').localeCompare(
+      a.alert_datetime || a.created_at || ''
+    )
+  );
+}
+
+export async function getAlert(id) {
+  const db = await openDb();
+  return db.get(STORES.alerts, id);
+}
+
+export async function saveAlert(input) {
+  const db = await openDb();
+  const now = new Date().toISOString();
+  const existing = input.id ? await db.get(STORES.alerts, input.id) : null;
+
+  const record = {
+    id: existing ? existing.id : input.id || createId(),
+    severity: SEVERITIES.has(input.severity) ? input.severity : 'normal',
+    rain_level: RAIN_LEVELS.has(input.rain_level) ? input.rain_level : 'none',
+    wind_level: WIND_LEVELS.has(input.wind_level) ? input.wind_level : 'none',
+    alert_datetime:
+      typeof input.alert_datetime === 'string' && input.alert_datetime
+        ? input.alert_datetime
+        : existing?.alert_datetime || now,
+    summary_ar: normalizeSummary(input.summary_ar),
+    source: 'manual',
+    created_at: existing ? existing.created_at : now,
+    updated_at: now,
+  };
+
+  await db.put(STORES.alerts, record);
+  return record;
+}
+
+export async function deleteAlert(id) {
+  const db = await openDb();
+  await db.delete(STORES.alerts, id);
+}
+
+export async function deleteAlertsOlderThan(cutoffIso) {
+  const db = await openDb();
+  const tx = db.transaction(STORES.alerts, 'readwrite');
+  const store = tx.objectStore(STORES.alerts);
+  let cursor = await store.openCursor();
+  let deletedCount = 0;
+
+  while (cursor) {
+    const timestamp = cursor.value.alert_datetime || cursor.value.created_at;
+    if (timestamp && timestamp < cutoffIso) {
+      await cursor.delete();
+      deletedCount += 1;
+    }
+    cursor = await cursor.continue();
+  }
+
+  await tx.done;
+  return deletedCount;
+}
