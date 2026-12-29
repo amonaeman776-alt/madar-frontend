@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react';
-import { getDB } from '../db/database'; // تأكدي من مسار ملف قاعدة البيانات
+import {
+  wipeAllData,
+  deleteAlertsOlderThan,
+  deleteResolvedReportsOlderThan,
+} from '../db/index';
 
 const RETENTION_KEY = 'madar_retention_days';
 
@@ -27,11 +31,32 @@ export default function SettingsPage() {
     setInstallPrompt(null);
   };
 
-  const handleRetentionChange = (e) => {
+  const applyRetentionCleanup = async (daysValue) => {
+    if (daysValue === 'off') return;
+    const days = Number(daysValue);
+    if (!Number.isFinite(days) || days <= 0) return;
+    const cutoffIso = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+    await Promise.all([
+      deleteAlertsOlderThan(cutoffIso),
+      deleteResolvedReportsOlderThan(cutoffIso),
+    ]);
+  };
+
+  const handleRetentionChange = async (e) => {
     const value = e.target.value;
     setRetentionDays(value);
     localStorage.setItem(RETENTION_KEY, value);
-    setMessage(value === 'off' ? 'تم إيقاف الحذف التلقائي.' : `سيتم حذف السجلات القديمة بعد ${value} يوم.`);
+    try {
+      await applyRetentionCleanup(value);
+      setMessage(
+        value === 'off'
+          ? 'تم إيقاف الحذف التلقائي.'
+          : `تم حفظ الإعداد (${value} يوم) وتنظيف السجلات القديمة.`
+      );
+    } catch (err) {
+      console.error(err);
+      setMessage('تم حفظ المدة، لكن تعذر التنظيف الآن.');
+    }
   };
 
   const handleWipeAll = async () => {
@@ -40,13 +65,7 @@ export default function SettingsPage() {
       return;
     }
     try {
-      const db = await getDB();
-      const stores = ['alerts', 'reports', 'priority', 'meta'];
-      for (const storeName of stores) {
-        if (db.objectStoreNames.contains(storeName)) {
-          await db.clear(storeName);
-        }
-      }
+      await wipeAllData();
       localStorage.removeItem(RETENTION_KEY);
       setWipeStep(2);
       setMessage('تم مسح جميع البيانات من الجهاز بنجاح.');
@@ -72,7 +91,12 @@ export default function SettingsPage() {
       <section className="card" style={{ marginBottom: '1rem' }}>
         <h2 style={{ fontSize: '1.1rem', marginBottom: '0.5rem' }}>تثبيت التطبيق</h2>
         {installPrompt ? (
-          <button type="button" className="btn btn-primary" onClick={handleInstall} style={{ minHeight: '48px', width: '100%' }}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={handleInstall}
+            style={{ minHeight: '48px', width: '100%' }}
+          >
             تثبيت مدار على الجهاز
           </button>
         ) : (
@@ -85,7 +109,7 @@ export default function SettingsPage() {
       <section className="card" style={{ marginBottom: '1rem' }}>
         <h2 style={{ fontSize: '1.1rem', marginBottom: '0.5rem' }}>الحذف التلقائي للسجلات القديمة</h2>
         <p style={{ fontSize: '0.85rem', color: '#64748b', marginBottom: '0.75rem' }}>
-          يمسح البلاغات المحلولة والتنبيهات القديمة فقط عند فتح التطبيق. قائمة الأولوية لا تُحذف تلقائياً.
+          يمسح البلاغات المحلولة والتنبيهات القديمة فقط. قائمة الأولوية لا تُحذف تلقائياً.
         </p>
         <select
           value={retentionDays}

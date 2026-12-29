@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { getAllAlerts, getAllReports, getAllPriority } from '../db/repositories';
+import { listAlerts, listReports, listPriorityTents } from '../db/index';
 
 export default function HomePage() {
   const [stats, setStats] = useState({
@@ -15,19 +14,27 @@ export default function HomePage() {
     async function loadDashboard() {
       try {
         const [alerts, reports, priority] = await Promise.all([
-          getAllAlerts(),
-          getAllReports(),
-          getAllPriority(),
+          listAlerts(),
+          listReports(),
+          listPriorityTents(),
         ]);
 
         const openReports = reports.filter((r) => r.status === 'open').length;
-        const uncheckedPriority = priority.filter((p) => p.checkInStatus === 'not_checked').length;
-        const needsHelpPriority = priority.filter((p) => p.checkInStatus === 'needs_help').length;
+        const uncheckedPriority = priority.filter(
+          (p) => (p.checkinStatus || p.checkInStatus) === 'not_checked'
+        ).length;
+        const needsHelpPriority = priority.filter(
+          (p) => (p.checkinStatus || p.checkInStatus) === 'needs_help'
+        ).length;
 
         setStats({ openReports, uncheckedPriority, needsHelpPriority });
 
         if (alerts.length > 0) {
-          const sorted = [...alerts].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+          const sorted = [...alerts].sort((a, b) => {
+            const ta = Date.parse(a.createdAt || a.updatedAt || 0) || 0;
+            const tb = Date.parse(b.createdAt || b.updatedAt || 0) || 0;
+            return tb - ta;
+          });
           setLatestAlert(sorted[0]);
         }
       } catch (err) {
@@ -39,7 +46,12 @@ export default function HomePage() {
 
   const handleCopy = async () => {
     if (!latestAlert) return;
-    const text = latestAlert.whatsappMessage || latestAlert.smsMessage || latestAlert.text || '';
+    const text =
+      latestAlert.whatsappMessage ||
+      latestAlert.smsMessage ||
+      latestAlert.message ||
+      latestAlert.text ||
+      '';
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
@@ -56,7 +68,15 @@ export default function HomePage() {
         <p>ملخص سريع لحالة المخيم الآن (يعمل بدون إنترنت)</p>
       </header>
 
-      <section className="stats-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.75rem', marginBottom: '1.25rem' }}>
+      <section
+        className="stats-grid"
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(3, 1fr)',
+          gap: '0.75rem',
+          marginBottom: '1.25rem',
+        }}
+      >
         <div className="card" style={{ textAlign: 'center', padding: '1rem 0.5rem' }}>
           <strong style={{ fontSize: '1.75rem', display: 'block', color: 'var(--color-primary, #0f5156)' }}>
             {stats.openReports}
@@ -82,27 +102,20 @@ export default function HomePage() {
         {latestAlert ? (
           <>
             <p style={{ whiteSpace: 'pre-line', marginBottom: '0.75rem', fontSize: '0.95rem' }}>
-              {latestAlert.whatsappMessage || latestAlert.smsMessage || latestAlert.text}
+              {latestAlert.whatsappMessage || latestAlert.smsMessage || latestAlert.message || latestAlert.text}
             </p>
-            <button type="button" className="btn btn-primary" onClick={handleCopy} style={{ minHeight: '48px', width: '100%' }}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={handleCopy}
+              style={{ minHeight: '48px', width: '100%' }}
+            >
               {copied ? 'تم النسخ ✅' : 'نسخ رسالة التنبيه'}
             </button>
           </>
         ) : (
           <p style={{ color: '#64748b' }}>لا توجد تنبيهات مسجلة بعد.</p>
         )}
-      </section>
-
-      <section style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-        <Link to="/alerts" className="btn btn-secondary" style={{ minHeight: '48px', display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none' }}>
-          + تنبيه طقس جديد
-        </Link>
-        <Link to="/reports" className="btn btn-secondary" style={{ minHeight: '48px', display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none' }}>
-          + بلاغ خيمة سريع
-        </Link>
-        <Link to="/priority" className="btn btn-secondary" style={{ minHeight: '48px', display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none' }}>
-          متابعة قائمة الأولوية
-        </Link>
       </section>
     </div>
   );
