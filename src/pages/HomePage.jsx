@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
-import { listAlerts, listReports, listPriorityTents } from '../db/index';
+import { listAlerts } from '../db/alertsRepo';
+import { listReports } from '../db/reportsRepo';
+import { listPriorityTents } from '../db/priorityRepo';
+
 
 export default function HomePage() {
   const [stats, setStats] = useState({

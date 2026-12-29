@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
-import {
-  wipeAllData,
-  deleteAlertsOlderThan,
-  deleteResolvedReportsOlderThan,
-} from '../db/index';
+import { wipeAllData } from '../db/index';
+import { deleteAlertsOlderThan } from '../db/alertsRepo';
+import { deleteResolvedReportsOlderThan } from '../db/reportsRepo';
+
 
 const RETENTION_KEY = 'madar_retention_days';
 
