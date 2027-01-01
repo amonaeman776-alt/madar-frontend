@@ -131,3 +131,71 @@ export async function deletePriorityTent(id) {
   const db = await openDb();
   await db.delete(STORES.priority, id);
 }
+export async function bulkUpsertPriorityTents(items = []) {
+  if (!Array.isArray(items) || items.length === 0) return 0;
+  const db = await openDb();
+  const tx = db.transaction(STORES.priority, 'readwrite');
+  const store = tx.objectStore(STORES.priority);
+  const now = new Date().toISOString();
+  let count = 0;
+
+  for (const input of items) {
+    if (!input?.id) continue;
+    const existing = await store.get(input.id);
+    const tentNumber = normalizeTentNumber(
+      input.tent_number ?? input.tentNumber ?? existing?.tent_number
+    );
+    if (!tentNumber) continue;
+
+    const elderly = normalizeFlagAndCount(
+      input.has_elderly ?? input.elderly ?? existing?.has_elderly,
+      input.elderly_count ?? input.elderly ?? existing?.elderly_count
+    );
+    const sick = normalizeFlagAndCount(
+      input.has_sick ?? input.sick ?? existing?.has_sick,
+      input.sick_count ?? input.sick ?? existing?.sick_count
+    );
+    const children = normalizeFlagAndCount(
+      input.has_children ?? input.children ?? existing?.has_children,
+      input.children_count ?? input.children ?? existing?.children_count
+    );
+    const disability = normalizeFlagAndCount(
+      input.has_disability ?? input.disabled ?? existing?.has_disability,
+      input.disability_count ?? input.disabled ?? existing?.disability_count
+    );
+
+    const rawStatus = input.checkin_status ?? input.checkinStatus ?? existing?.checkin_status;
+    const checkinStatus = CHECKIN_STATUSES.has(rawStatus) ? rawStatus : 'not_checked';
+    const createdAt = input.created_at || input.createdAt || existing?.created_at || now;
+    const updatedAt = input.updated_at || input.updatedAt || now;
+    const checkinUpdatedAt =
+      input.checkin_updated_at ||
+      input.checkinUpdatedAt ||
+      (existing && existing.checkin_status === checkinStatus
+        ? existing.checkin_updated_at
+        : updatedAt);
+
+    const record = {
+      id: input.id,
+      tent_number: tentNumber,
+      has_elderly: elderly.enabled,
+      elderly_count: elderly.count,
+      has_sick: sick.enabled,
+      sick_count: sick.count,
+      has_children: children.enabled,
+      children_count: children.count,
+      has_disability: disability.enabled,
+      disability_count: disability.count,
+      checkin_status: checkinStatus,
+      checkin_updated_at: checkinUpdatedAt,
+      created_at: createdAt,
+      updated_at: updatedAt,
+    };
+
+    await store.put(record);
+    count += 1;
+  }
+
+  await tx.done;
+  return count;
+}

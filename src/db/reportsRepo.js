@@ -103,3 +103,47 @@ export async function deleteResolvedReportsOlderThan(cutoffIso) {
   await tx.done;
   return deletedCount;
 }
+export async function bulkUpsertReports(items = []) {
+  if (!Array.isArray(items) || items.length === 0) return 0;
+  const db = await openDb();
+  const tx = db.transaction(STORES.reports, 'readwrite');
+  const store = tx.objectStore(STORES.reports);
+  const now = new Date().toISOString();
+  let count = 0;
+
+  for (const input of items) {
+    if (!input?.id) continue;
+    const existing = await store.get(input.id);
+    const tentNumber = normalizeTentNumber(
+      input.tent_number ?? input.tentNumber ?? existing?.tent_number
+    );
+    const type = REPORT_TYPES.has(input.type) ? input.type : existing?.type;
+    if (!tentNumber || !type) continue;
+
+    const status = REPORT_STATUSES.has(input.status)
+      ? input.status
+      : existing?.status || 'open';
+    const createdAt = input.created_at || input.createdAt || existing?.created_at || now;
+    const updatedAt = input.updated_at || input.updatedAt || now;
+    const resolvedAt =
+      status === 'resolved'
+        ? input.resolved_at || input.resolvedAt || existing?.resolved_at || updatedAt
+        : null;
+
+    const record = {
+      id: input.id,
+      tent_number: tentNumber,
+      type,
+      status,
+      created_at: createdAt,
+      updated_at: updatedAt,
+      resolved_at: resolvedAt,
+    };
+
+    await store.put(record);
+    count += 1;
+  }
+
+  await tx.done;
+  return count;
+}

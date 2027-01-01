@@ -76,3 +76,46 @@ export async function deleteAlertsOlderThan(cutoffIso) {
   await tx.done;
   return deletedCount;
 }
+export async function bulkUpsertAlerts(items = []) {
+  if (!Array.isArray(items) || items.length === 0) return 0;
+  const db = await openDb();
+  const tx = db.transaction(STORES.alerts, 'readwrite');
+  const store = tx.objectStore(STORES.alerts);
+  const now = new Date().toISOString();
+  let count = 0;
+
+  for (const input of items) {
+    if (!input?.id) continue;
+    const existing = await store.get(input.id);
+    const createdAt = input.created_at || input.createdAt || existing?.created_at || now;
+    const updatedAt = input.updated_at || input.updatedAt || now;
+    const summaryRaw = input.summary_ar ?? input.summaryAr ?? input.message ?? existing?.summary_ar ?? null;
+
+    const record = {
+      id: input.id,
+      severity: SEVERITIES.has(input.severity) ? input.severity : existing?.severity || 'normal',
+      rain_level: RAIN_LEVELS.has(input.rain_level || input.rainLevel)
+        ? input.rain_level || input.rainLevel
+        : existing?.rain_level || 'none',
+      wind_level: WIND_LEVELS.has(input.wind_level || input.windLevel)
+        ? input.wind_level || input.windLevel
+        : existing?.wind_level || 'none',
+      alert_datetime:
+        input.alert_datetime || input.alertDatetime || existing?.alert_datetime || createdAt,
+      time_window: normalizeText(
+        input.time_window ?? input.timeWindow ?? existing?.time_window,
+        MAX_TIME_WINDOW_LENGTH
+      ),
+      summary_ar: normalizeText(summaryRaw, MAX_SUMMARY_LENGTH),
+      source: input.source || existing?.source || 'manual',
+      created_at: createdAt,
+      updated_at: updatedAt,
+    };
+
+    await store.put(record);
+    count += 1;
+  }
+
+  await tx.done;
+  return count;
+}
