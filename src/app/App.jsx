@@ -6,10 +6,15 @@ import {
   checkBackendHealth,
   pullFromBackend,
   mergeRecordsById,
+  splitActiveAndDeleted,
 } from '../services/syncService';
-import { listAlerts, bulkUpsertAlerts } from '../db/alertsRepo';
-import { listReports, bulkUpsertReports } from '../db/reportsRepo';
-import { listPriorityTents, bulkUpsertPriorityTents } from '../db/priorityRepo';
+import { listAlerts, bulkUpsertAlerts, deleteAlert } from '../db/alertsRepo';
+import { listReports, bulkUpsertReports, deleteReport } from '../db/reportsRepo';
+import {
+  listPriorityTents,
+  bulkUpsertPriorityTents,
+  deletePriorityTent,
+} from '../db/priorityRepo';
 
 class AppErrorBoundary extends Component {
   constructor(props) {
@@ -42,7 +47,14 @@ function normalizeForMerge(item = {}) {
     ...item,
     updatedAt: item.updated_at || item.updatedAt || '',
     createdAt: item.created_at || item.createdAt || '',
+    deletedAt: item.deleted_at || item.deletedAt || null,
   };
+}
+
+async function removeDeletedIds(ids = [], deleteFn) {
+  const uniqueIds = Array.from(new Set((ids || []).map(String).filter(Boolean)));
+  if (!uniqueIds.length || typeof deleteFn !== 'function') return;
+  await Promise.all(uniqueIds.map((id) => deleteFn(id).catch(() => null)));
 }
 
 export default function App() {
@@ -65,6 +77,16 @@ export default function App() {
         const remote = await pullFromBackend();
         if (cancelled || !remote) return;
 
+        const remoteAlertsSplit = splitActiveAndDeleted(remote.alerts || []);
+        const remoteReportsSplit = splitActiveAndDeleted(remote.reports || []);
+        const remotePrioritySplit = splitActiveAndDeleted(remote.priority || []);
+
+        await Promise.all([
+          removeDeletedIds(remoteAlertsSplit.deletedIds, deleteAlert),
+          removeDeletedIds(remoteReportsSplit.deletedIds, deleteReport),
+          removeDeletedIds(remotePrioritySplit.deletedIds, deletePriorityTent),
+        ]);
+
         const [localAlerts, localReports, localPriority] = await Promise.all([
           listAlerts(),
           listReports(),
@@ -73,15 +95,15 @@ export default function App() {
 
         const mergedAlerts = mergeRecordsById(
           localAlerts.map(normalizeForMerge),
-          (remote.alerts || []).map(normalizeForMerge)
+          remoteAlertsSplit.active.map(normalizeForMerge)
         );
         const mergedReports = mergeRecordsById(
           localReports.map(normalizeForMerge),
-          (remote.reports || []).map(normalizeForMerge)
+          remoteReportsSplit.active.map(normalizeForMerge)
         );
         const mergedPriority = mergeRecordsById(
           localPriority.map(normalizeForMerge),
-          (remote.priority || []).map(normalizeForMerge)
+          remotePrioritySplit.active.map(normalizeForMerge)
         );
 
         await Promise.all([

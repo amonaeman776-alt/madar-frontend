@@ -17,6 +17,30 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 20000) {
   }
 }
 
+export function getDeletedAt(item = {}) {
+  return item?.deletedAt ?? item?.deleted_at ?? null;
+}
+
+export function isRecordDeleted(item = {}) {
+  return Boolean(getDeletedAt(item));
+}
+
+export function splitActiveAndDeleted(list = []) {
+  const active = [];
+  const deletedIds = [];
+
+  for (const item of list || []) {
+    if (!item?.id) continue;
+    if (isRecordDeleted(item)) {
+      deletedIds.push(String(item.id));
+    } else {
+      active.push(item);
+    }
+  }
+
+  return { active, deletedIds };
+}
+
 export async function checkBackendHealth() {
   const res = await fetchWithTimeout(`${API_BASE}/api/health`, {
     cache: 'no-store',
@@ -53,20 +77,40 @@ export async function pullFromBackend() {
   return res.json();
 }
 
+export async function deleteRemoteRecord(resource, id) {
+  const endpointMap = {
+    alerts: 'alerts',
+    reports: 'reports',
+    priority: 'priority',
+  };
+  const segment = endpointMap[resource];
+  if (!segment || !id) return null;
+
+  const res = await fetchWithTimeout(
+    `${API_BASE}/api/${segment}/${encodeURIComponent(String(id))}`,
+    { method: 'DELETE' }
+  );
+  if (!res.ok && res.status !== 404) {
+    throw new Error(`Delete failed (${res.status})`);
+  }
+  return res.json().catch(() => null);
+}
+
 export function mergeRecordsById(localList = [], remoteList = []) {
   const merged = new Map();
 
   for (const item of remoteList) {
     if (item?.id) {
-      merged.set(item.id, item);
+      merged.set(String(item.id), { ...item, id: String(item.id) });
     }
   }
 
   for (const item of localList) {
     if (!item?.id) continue;
-    const existing = merged.get(item.id);
+    const id = String(item.id);
+    const existing = merged.get(id);
     if (!existing) {
-      merged.set(item.id, item);
+      merged.set(id, { ...item, id });
       continue;
     }
 
@@ -74,8 +118,18 @@ export function mergeRecordsById(localList = [], remoteList = []) {
     const remoteTime =
       Date.parse(existing.updatedAt || existing.createdAt || 0) || 0;
 
-    merged.set(item.id, localTime >= remoteTime ? item : existing);
+    if (localTime > remoteTime) {
+      merged.set(id, { ...item, id });
+    } else if (remoteTime > localTime) {
+      merged.set(id, { ...existing, id });
+    } else {
+      // عند تساوي الوقت، نفضّل النسخة المحذوفة حتى لا يعود السجل المحذوف
+      merged.set(
+        id,
+        isRecordDeleted(existing) ? { ...existing, id } : { ...item, id }
+      );
+    }
   }
 
-  return Array.from(merged.values());
+  return Array.from(merged.values()).filter((item) => !isRecordDeleted(item));
 }
