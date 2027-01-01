@@ -1,14 +1,14 @@
 import { Component, useEffect, useState } from 'react';
 import { BrowserRouter } from 'react-router-dom';
-import AppRoutes from './routes.jsx';
+import AppRoutes from '../routes.jsx';
 import {
   checkBackendHealth,
   pullFromBackend,
   mergeRecordsById,
-} from './services/syncService';
-import { listAlerts, bulkUpsertAlerts } from './db/alertsRepo';
-import { listReports, bulkUpsertReports } from './db/reportsRepo';
-import { listPriorityTents, bulkUpsertPriorityTents } from './db/priorityRepo';
+} from '../services/syncService';
+import { listAlerts, bulkUpsertAlerts } from '../db/alertsRepo';
+import { listReports, bulkUpsertReports } from '../db/reportsRepo';
+import { listPriorityTents, bulkUpsertPriorityTents } from '../db/priorityRepo';
 
 class AppErrorBoundary extends Component {
   constructor(props) {
